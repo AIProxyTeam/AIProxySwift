@@ -101,10 +101,16 @@ extension GeminiGenerateContentRequestBody.Content {
         /// URI based data.
         case file(url: URL, mimeType: String)
 
+        /// Inline text with speech metadata for speech generation (TTS) models.
+        /// The text is the transcript that is spoken; `speechMetadata` is not spoken.
+        /// https://ai.google.dev/gemini-api/docs/speech-generation
+        case textWithSpeechMetadata(String, GeminiGenerateContentRequestBody.SpeechMetadata)
+
         private enum CodingKeys: String, CodingKey {
             case text
             case inlineData
             case fileData
+            case speechMetadata
         }
 
         private enum InlineDataNestedKeys: String, CodingKey {
@@ -122,6 +128,9 @@ extension GeminiGenerateContentRequestBody.Content {
             switch self {
             case .text(let txt):
                 try container.encode(txt, forKey: .text)
+            case .textWithSpeechMetadata(let txt, let speechMetadata):
+                try container.encode(txt, forKey: .text)
+                try container.encode(speechMetadata, forKey: .speechMetadata)
             case .inline(data: let data, mimeType: let mimeType):
                 var nestedContainer = container.nestedContainer(
                     keyedBy: InlineDataNestedKeys.self,
@@ -137,6 +146,28 @@ extension GeminiGenerateContentRequestBody.Content {
                 try nestedContainer.encode(url, forKey: .fileUri)
                 try nestedContainer.encode(mimeType, forKey: .mimeType)
             }
+        }
+    }
+}
+
+// MARK: - RequestBody.SpeechMetadata
+extension GeminiGenerateContentRequestBody {
+    /// Speech metadata sent next to the text of a part, for speech generation (TTS) models.
+    /// Nil fields are omitted from the encoded JSON.
+    /// https://ai.google.dev/gemini-api/docs/speech-generation
+    nonisolated public struct SpeechMetadata: Encodable, Sendable {
+        /// The speaker of this part, for multi-speaker requests.
+        public let speaker: String?
+
+        /// Optional style instruction for the speech synthesis. It steers how the text is said and is not spoken.
+        public let style: String?
+
+        public init(
+            speaker: String? = nil,
+            style: String? = nil
+        ) {
+            self.speaker = speaker
+            self.style = style
         }
     }
 }
@@ -503,10 +534,31 @@ extension GeminiGenerateContentRequestBody.GenerationConfig.SpeechConfig {
     }
 
     nonisolated public struct PrebuiltVoiceConfig: Encodable, Sendable {
-        public let voiceName: VoiceName
+        /// The voice name exactly as it is sent in `voiceName`.
+        public let rawVoiceName: String
+
+        /// The voice as a known `VoiceName`, or nil for a voice name outside that list.
+        public var voiceName: VoiceName? {
+            VoiceName(rawValue: rawVoiceName)
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case voiceName
+        }
 
         public init(voiceName: VoiceName) {
-            self.voiceName = voiceName
+            self.rawVoiceName = voiceName.rawValue
+        }
+
+        /// Any voice name the API accepts, including voices that are not in `VoiceName` yet.
+        /// https://ai.google.dev/gemini-api/docs/speech-generation#voices
+        public init(voiceName: String) {
+            self.rawVoiceName = voiceName
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(rawVoiceName, forKey: .voiceName)
         }
     }
 
