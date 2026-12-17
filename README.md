@@ -20,6 +20,7 @@ included:
 - DeepSeek
 - Fireworks AI
 - Runcrate
+- Hopscotch
 - Brave
 
 Your initialization code determines whether requests go straight to the provider or are
@@ -187,6 +188,7 @@ Once you're happy with your changes, open a PR here.
 * [DeepSeek](#deepseek)
 * [Fireworks AI](#fireworks-ai)
 * [Runcrate](#runcrate)
+* [Hopscotch](#hopscotch)
 * [Brave](#brave)
 * [gRPC](#grpc)
 * [Advanced Settings](#advanced-settings)
@@ -7454,6 +7456,94 @@ and response types. When you create a service in the AIProxy dashboard, use
         print("Received non-200 status code: \(statusCode) with response body: \(responseBody)")
     } catch {
         print("Could not create Runcrate embedding: \(error)")
+    }
+```
+
+***
+
+## Hopscotch
+
+[Hopscotch](https://hopscotchlabs.ai) is an OpenAI compatible LLM router: models from many providers
+behind one API key, so the Hopscotch service reuses this library's OpenAI request and response types.
+Model ids are pinned as `provider/model`, for example `z-ai/glm-5.3` or `google-aistudio/gemini-4-neon`;
+`GET https://api.hopscotchlabs.ai/v1/models` lists the ids your key can call. Hopscotch has no
+embeddings endpoint. When you create a service in the AIProxy dashboard, use
+`https://api.hopscotchlabs.ai` as the proxy base URL. Create a key at https://platform.hopscotchlabs.ai/keys.
+
+### How to make a chat completion request with Hopscotch
+
+```swift
+    import AIProxy
+
+    /* Uncomment for BYOK use cases */
+    // let hopscotchService = AIProxy.hopscotchDirectService(
+    //     unprotectedAPIKey: "your-hopscotch-key"
+    // )
+
+    /* Uncomment for all other production use cases */
+    // let hopscotchService = AIProxy.hopscotchService(
+    //     partialKey: "partial-key-from-your-developer-dashboard",
+    //     serviceURL: "service-url-from-your-developer-dashboard"
+    // )
+
+    let requestBody = OpenAIChatCompletionRequestBody(
+        model: "z-ai/glm-5.3",
+        messages: [
+            .system(content: .text("You are a helpful assistant.")),
+            .user(content: .text("Hello!"))
+        ],
+        maxTokens: 300
+    )
+
+    do {
+        let response = try await hopscotchService.chatCompletionRequest(body: requestBody)
+        print(response.choices.first?.message.content ?? "")
+        if let usage = response.usage {
+            print("Used \(usage.totalTokens ?? 0) total tokens")
+        }
+    } catch AIProxyError.unsuccessfulRequest(let statusCode, let responseBody) {
+        print("Received non-200 status code: \(statusCode) with response body: \(responseBody)")
+    } catch {
+        print("Could not get Hopscotch chat completion: \(error)")
+    }
+```
+
+### How to make a streaming chat completion with Hopscotch
+
+```swift
+    import AIProxy
+
+    /* Uncomment for BYOK use cases */
+    // let hopscotchService = AIProxy.hopscotchDirectService(
+    //     unprotectedAPIKey: "your-hopscotch-key"
+    // )
+
+    /* Uncomment for all other production use cases */
+    // let hopscotchService = AIProxy.hopscotchService(
+    //     partialKey: "partial-key-from-your-developer-dashboard",
+    //     serviceURL: "service-url-from-your-developer-dashboard"
+    // )
+
+    let requestBody = OpenAIChatCompletionRequestBody(
+        model: "z-ai/glm-5.3",
+        messages: [
+            .user(content: .text("Write a haiku about Swift."))
+        ],
+        maxTokens: 300
+    )
+
+    do {
+        let stream = try await hopscotchService.streamingChatCompletionRequest(body: requestBody)
+        for try await chunk in stream {
+            print(chunk.choices.first?.delta.content ?? "")
+            if let usage = chunk.usage {
+                print("Used \(usage.totalTokens ?? 0) total tokens")
+            }
+        }
+    } catch AIProxyError.unsuccessfulRequest(let statusCode, let responseBody) {
+        print("Received non-200 status code: \(statusCode) with response body: \(responseBody)")
+    } catch {
+        print("Could not make streaming Hopscotch request: \(error)")
     }
 ```
 
