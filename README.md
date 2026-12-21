@@ -7466,8 +7466,9 @@ and response types. When you create a service in the AIProxy dashboard, use
 [Hopscotch](https://hopscotchlabs.ai) is an OpenAI compatible LLM router: models from many providers
 behind one API key, so the Hopscotch service reuses this library's OpenAI request and response types.
 Model ids are pinned as `provider/model`, for example `z-ai/glm-5.3` or `google-aistudio/gemini-4-neon`;
-`GET https://api.hopscotchlabs.ai/v1/models` lists the ids your key can call. Hopscotch has no
-embeddings endpoint. When you create a service in the AIProxy dashboard, use
+`GET https://api.hopscotchlabs.ai/v1/models` lists the ids your key can call. Hopscotch also serves
+embeddings at `/v1/embeddings` (for example `cohere/embed-english-v3.0`), but this service covers chat
+completions only and has no embeddings method yet. When you create a service in the AIProxy dashboard, use
 `https://api.hopscotchlabs.ai` as the proxy base URL. Create a key at https://platform.hopscotchlabs.ai/keys.
 
 ### How to make a chat completion request with Hopscotch
