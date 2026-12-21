@@ -374,6 +374,20 @@ class OpenAIResponseStreamingEventTests: XCTestCase {
         XCTAssertEqual(fileSearchCallSearching.outputIndex, 0)
     }
 
+    func testWebSearchOutputAnnotationIsDecodable() throws {
+        let line = #"data: {"type":"response.output_text.annotation.added","sequence_number":17,"item_id":"msg_123","output_index":1,"content_index":0,"annotation_index":0,"annotation":{"type":"url_citation","url":"https://example.com","title":"Example","start_index":12,"end_index":44}}"#
+        let event = OpenAIResponseStreamingEvent.deserialize(fromLine: line)
+        guard case .outputTextAnnotationAdded(let added) = event,
+              case .urlCitation(let citation) = added.annotation else {
+            return XCTFail("Expected a URL citation")
+        }
+
+        XCTAssertEqual(citation.title, "Example")
+        XCTAssertEqual(citation.url.absoluteString, "https://example.com")
+        XCTAssertEqual(citation.startIndex, 12)
+        XCTAssertEqual(citation.endIndex, 44)
+    }
+
     func testFileSearchOutputAnnotationIsDecodable() throws {
         let line = #"data: {"type":"response.output_text.annotation.added","sequence_number":293,"item_id":"msg_686be6e65b0481a38512af808f5958590fe027ff85b7abdb","output_index":1,"content_index":0,"annotation_index":1,"annotation":{"type":"file_citation","file_id":"file-R4bFXPpUPizrLf6hqsvxps","filename":"The-Swift-Programming-Language.6.2b1.pdf","index":1313}}"#
         let event = OpenAIResponseStreamingEvent.deserialize(fromLine: line)
