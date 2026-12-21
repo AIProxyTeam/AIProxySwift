@@ -2325,6 +2325,11 @@ You'll need two IDs for this snippet:
             switch event {
             case .outputTextDelta(let outputTextDelta):
                 print(outputTextDelta.delta)
+            case .outputTextAnnotationAdded(let added):
+                if case .urlCitation(let citation) = added.annotation {
+                    print(citation.title, citation.url)
+                    print(citation.startIndex, citation.endIndex)
+                }
             default:
                 break
             }
@@ -2335,6 +2340,9 @@ You'll need two IDs for this snippet:
         print("Could not get a text response from OpenAI: \(error)")
     }
 ```
+
+In live web search tests, `startIndex` and `endIndex` counted Unicode scalars in the original
+output text. `endIndex` pointed just past the citation.
 
 ### How to make a streaming file search call through OpenAI's Responses API
 
