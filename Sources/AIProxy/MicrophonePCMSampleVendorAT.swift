@@ -371,15 +371,20 @@ nonisolated private let kEchoGuardBargeInHoldSeconds: TimeInterval = 1.0
             logIf(.error)?.error("There is no audioUnit attached to the sample vendor. Render callback should not be called")
             return
         }
+        let samples = UnsafeMutableRawPointer.allocate(
+            byteCount: Int(inNumberFrames) * 2,
+            alignment: MemoryLayout<Int16>.alignment
+        )
+        // The no-copy input borrows these bytes during synchronous conversion.
+        // Only the separately allocated accumulator is delivered to the stream.
+        defer { samples.deallocate() }
+
         var bufferList = AudioBufferList(
             mNumberBuffers: 1,
             mBuffers: AudioBuffer(
                 mNumberChannels: 1,
                 mDataByteSize: inNumberFrames * 2,
-                mData: UnsafeMutableRawPointer.allocate(
-                    byteCount: Int(inNumberFrames) * 2,
-                    alignment: MemoryLayout<Int16>.alignment
-                )
+                mData: samples
             )
         )
 
