@@ -29,6 +29,8 @@ import AVFoundation
     private let playableFormat: AVAudioFormat
     private let playerNode: AVAudioPlayerNode
 
+    private var pendingSampleByte: UInt8?
+
     init(audioEngine: AVAudioEngine) async throws {
         self.audioEngine = audioEngine
         guard let inputFormat = AVAudioFormat(
@@ -75,20 +77,36 @@ import AVFoundation
         playPCM16Audio(data: audioData)
     }
 
-    public func playPCM16Audio(data audioData: Data) {
+    public func playPCM16Audio(data chunk: Data) {
+        guard !chunk.isEmpty else { return }
+
+        // A PCM16 sample can span chunks, including separately decoded base64 chunks.
+        var audioData = chunk
+        if let byte = self.pendingSampleByte {
+            audioData = Data([byte]) + chunk
+            self.pendingSampleByte = nil
+        }
+        if !audioData.count.isMultiple(of: 2) {
+            self.pendingSampleByte = audioData.removeLast()
+        }
+        guard !audioData.isEmpty else { return }
+
         logIf(.debug)?.debug("AIProxy: playing \(audioData.count / 2) samples of PCM16 data")
 
 #if false
         writeRawAudioToFile(audioData, location: "inputRaw.txt")
 #endif
 
+        // The no-copy input buffer borrows these bytes through conversion.
+        let inputBytes = audioData as NSData
+        defer { withExtendedLifetime(inputBytes) {} }
         var bufferList = AudioBufferList(
             mNumberBuffers: 1,
             mBuffers: (
                 AudioBuffer(
                     mNumberChannels: 1,
                     mDataByteSize: UInt32(audioData.count),
-                    mData: UnsafeMutableRawPointer(mutating: (audioData as NSData).bytes)
+                    mData: UnsafeMutableRawPointer(mutating: inputBytes.bytes)
                 )
             )
         )
@@ -137,6 +155,7 @@ import AVFoundation
 
     public func interruptPlayback() {
         logIf(.debug)?.debug("Interrupting playback")
+        self.pendingSampleByte = nil
         self.playerNode.stop()
     }
 }

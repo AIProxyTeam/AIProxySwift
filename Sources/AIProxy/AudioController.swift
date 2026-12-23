@@ -41,7 +41,6 @@ import AVFoundation
     private let audioEngine: AVAudioEngine
     private var microphonePCMSampleVendor: MicrophonePCMSampleVendor? = nil
     private var audioPCMPlayer: AudioPCMPlayer? = nil
-    private var pendingUTF8Byte: UInt8? = nil
 
     public init(
         modes: [Mode],
@@ -135,6 +134,7 @@ import AVFoundation
         self.audioPCMPlayer?.interruptPlayback()
     }
 
+    /// Decodes base64 and queues the bytes in the same PCM stream as `playPCM16Audio(data:)`.
     public func playPCM16Audio(base64String: String) {
         guard self.modes.contains(.playback),
               let audioPCMPlayer = self.audioPCMPlayer else {
@@ -157,27 +157,10 @@ import AVFoundation
             return
         }
 
-        guard !audioData.isEmpty else {
-            return
-        }
-
-        var sampleBuffer: Data
-        if let p = self.pendingUTF8Byte {
-            sampleBuffer = Data([p]) + audioData
-            self.pendingUTF8Byte = nil
-        } else {
-            sampleBuffer = audioData
-        }
-
-        if (sampleBuffer.count & 1) != 0 {
-            self.pendingUTF8Byte = sampleBuffer.removeLast()
-        }
-
-        if !sampleBuffer.isEmpty {
-            audioPCMPlayer.playPCM16Audio(data: sampleBuffer)
-        }
+        audioPCMPlayer.playPCM16Audio(data: audioData)
     }
 
+    /// Discards queued audio and any partial PCM16 sample.
     public func interruptPlayback() {
         guard self.modes.contains(.playback),
               let audioPCMPlayer = self.audioPCMPlayer else {
