@@ -1524,6 +1524,10 @@ final class RealtimeManager {
 
 #### Current Realtime API notes
 
+- Send `OpenAIRealtimeResponseCancel` and `OpenAIRealtimeConversationItemTruncate` independently
+  with `session.sendMessage(_:)`. The caller controls playback and supplies the audio cutoff in milliseconds.
+- `conversation.item.truncated` now decodes as `.conversationItemTruncated` instead of `.futureProof`.
+  Update exhaustive switches over `OpenAIRealtimeMessage` to handle the new case.
 - For a field-by-field mapping of the Realtime wire shape to AIProxySwift types, see
   [Realtime schema matrix](Documentation/OpenAI/RealtimeSchemaMatrix.md).
 - For `response.create`, the current Realtime API uses `output_modalities` (not `modalities`).

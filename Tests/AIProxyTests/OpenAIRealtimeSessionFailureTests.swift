@@ -101,6 +101,66 @@ struct OpenAIRealtimeSessionFailureTests {
     }
 
     @Test
+    func rejectedCancellationDoesNotHideLateAudioOrTruncationAcknowledgement() async throws {
+        let fixture = RealtimeScriptedTransport()
+        let session = fixture.makeSession()
+        defer { session.disconnect() }
+        fixture.deliverMessage(#"{"type":"session.updated"}"#)
+        try await fixture.waitForReceive(2)
+        try await session.sendMessage(OpenAIRealtimeResponseCancel(responseID: "resp_1", eventID: "cancel_1"))
+        try await session.sendMessage(
+            OpenAIRealtimeConversationItemTruncate(itemID: "msg_1", audioEndMS: 375, eventID: "trim_1")
+        )
+
+        try #require(fixture.sent.count == 3)
+        let cancel = try #require(JSONSerialization.jsonObject(with: fixture.sent[1]) as? [String: String])
+        let truncate = try #require(JSONSerialization.jsonObject(with: fixture.sent[2]) as? [String: Any])
+        #expect(cancel == ["type": "response.cancel", "response_id": "resp_1", "event_id": "cancel_1"])
+        #expect(truncate["type"] as? String == "conversation.item.truncate")
+        #expect(truncate["item_id"] as? String == "msg_1")
+        #expect(truncate["content_index"] as? Int == 0)
+        #expect(truncate["audio_end_ms"] as? Int == 375)
+        #expect(truncate["event_id"] as? String == "trim_1")
+
+        // Generation can finish while the client is sending its cancellation.
+        let events = [
+            #"{"type":"response.output_audio.delta","response_id":"resp_1","item_id":"msg_1","content_index":0,"delta":"AQI="}"#,
+            #"{"type":"response.done","response":{"id":"resp_1","status":"completed"}}"#,
+            #"{"type":"error","event_id":"err_1","error":{"event_id":"cancel_1","message":"No active response"}}"#,
+            #"{"type":"conversation.item.truncated","event_id":"ack_1","item_id":"msg_1","content_index":0,"audio_end_ms":375}"#,
+            #"{"type":"response.output_audio.delta","response_id":"resp_2","item_id":"msg_2","content_index":0,"delta":"AwQ="}"#
+        ]
+        for (index, event) in events.enumerated() {
+            fixture.deliverMessage(event)
+            try await fixture.waitForReceive(index + 3)
+        }
+        let recorder = RealtimeMessageRecorder(expectedCount: events.count + 1)
+        let reader = recorder.consume(session.receiver)
+        defer { reader.cancel() }
+        let messages = try await recorder.delivered.value()
+        guard case .sessionUpdated = messages[0],
+              case .responseAudioDelta(let late) = messages[1],
+              case .responseDone(let done) = messages[2],
+              case .error(let rejected) = messages[3],
+              case .conversationItemTruncated(let ack) = messages[4],
+              case .responseAudioDelta(let next) = messages[5] else {
+            Issue.record("Expected ordered interruption events followed by the next audio item")
+            return
+        }
+        #expect(late.itemID == "msg_1")
+        #expect(late.base64Audio == "AQI=")
+        #expect(done.status == "completed")
+        #expect(rejected.error?.eventID == "cancel_1")
+        #expect(ack.itemID == "msg_1")
+        #expect(ack.contentIndex == 0)
+        #expect(ack.audioEndMS == 375)
+        #expect(ack.eventID == "ack_1")
+        #expect(next.base64Audio == "AwQ=")
+        #expect(next.itemID == "msg_2")
+        #expect(next.responseID == "resp_2")
+    }
+
+    @Test
     func providerErrorsBeforeReceiverAccessAreDeliveredInOrder() async throws {
         let fixture = RealtimeScriptedTransport()
         let session = fixture.makeSession()
