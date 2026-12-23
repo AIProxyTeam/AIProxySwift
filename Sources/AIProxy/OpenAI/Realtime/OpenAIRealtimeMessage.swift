@@ -22,6 +22,7 @@ nonisolated public enum OpenAIRealtimeMessage: Decodable, Sendable {
     case conversationItemCreated(OpenAIRealtimeConversationItemCreatedEvent) // "conversation.item.created"
     case conversationItemAdded(OpenAIRealtimeConversationItemAddedEvent) // "conversation.item.added"
     case conversationItemDone(OpenAIRealtimeConversationItemDoneEvent) // "conversation.item.done"
+    case conversationItemTruncated(OpenAIRealtimeConversationItemTruncatedEvent) // "conversation.item.truncated"
     case responseFunctionCallArgumentsDone(OpenAIRealtimeResponseFunctionCallArgumentsDoneEvent) // "response.function_call_arguments.done"
     case responseOutputItemAdded(OpenAIRealtimeResponseOutputItemAddedEvent) // "response.output_item.added"
     case responseOutputItemDone(OpenAIRealtimeResponseOutputItemDoneEvent) // "response.output_item.done"
@@ -78,6 +79,8 @@ nonisolated public enum OpenAIRealtimeMessage: Decodable, Sendable {
             self = .conversationItemAdded(try OpenAIRealtimeConversationItemAddedEvent(from: decoder))
         case "conversation.item.done":
             self = .conversationItemDone(try OpenAIRealtimeConversationItemDoneEvent(from: decoder))
+        case "conversation.item.truncated":
+            self = .conversationItemTruncated(try OpenAIRealtimeConversationItemTruncatedEvent(from: decoder))
         case "response.function_call_arguments.done":
             self = .responseFunctionCallArgumentsDone(try OpenAIRealtimeResponseFunctionCallArgumentsDoneEvent(from: decoder))
         case "response.output_item.added":
@@ -183,16 +186,29 @@ public struct OpenAIRealtimeResponseCreatedEvent: Decodable, Sendable {
 public struct OpenAIRealtimeResponseAudioDeltaEvent: Decodable, Sendable {
     public let base64Audio: String
     public let responseID: String?
+    public let itemID: String?
+    public let outputIndex: Int?
+    public let contentIndex: Int?
+    public let eventID: String?
 
     private enum CodingKeys: String, CodingKey {
         case base64Audio = "delta"
         case responseID = "response_id"
+        case itemID = "item_id"
+        case outputIndex = "output_index"
+        case contentIndex = "content_index"
+        case eventID = "event_id"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.base64Audio = try container.decode(String.self, forKey: .base64Audio)
-        self.responseID = try container.decodeIfPresent(String.self, forKey: .responseID)
+        // Malformed optional metadata must not discard otherwise valid audio.
+        self.responseID = try? container.decodeIfPresent(String.self, forKey: .responseID)
+        self.itemID = try? container.decodeIfPresent(String.self, forKey: .itemID)
+        self.outputIndex = container.decodeNonnegativeIntIfPresent(forKey: .outputIndex)
+        self.contentIndex = container.decodeNonnegativeIntIfPresent(forKey: .contentIndex)
+        self.eventID = try? container.decodeIfPresent(String.self, forKey: .eventID)
     }
 }
 
@@ -318,6 +334,30 @@ public struct OpenAIRealtimeConversationItemCreatedEvent: Decodable, Sendable {
 
 public typealias OpenAIRealtimeConversationItemAddedEvent = OpenAIRealtimeConversationItemCreatedEvent
 public typealias OpenAIRealtimeConversationItemDoneEvent = OpenAIRealtimeConversationItemCreatedEvent
+
+/// Server acknowledgement of an assistant audio truncation.
+public struct OpenAIRealtimeConversationItemTruncatedEvent: Decodable, Sendable {
+    public let itemID: String?
+    public let contentIndex: Int?
+    public let audioEndMS: Int?
+    /// The server's event identifier, independent of the client command's event ID.
+    public let eventID: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case itemID = "item_id"
+        case contentIndex = "content_index"
+        case audioEndMS = "audio_end_ms"
+        case eventID = "event_id"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.itemID = try? container.decodeIfPresent(String.self, forKey: .itemID)
+        self.contentIndex = container.decodeNonnegativeIntIfPresent(forKey: .contentIndex)
+        self.audioEndMS = container.decodeNonnegativeIntIfPresent(forKey: .audioEndMS)
+        self.eventID = try? container.decodeIfPresent(String.self, forKey: .eventID)
+    }
+}
 
 public struct OpenAIRealtimeResponseFunctionCallArgumentsDoneEvent: Decodable, Sendable {
     public let name: String
@@ -903,6 +943,18 @@ public struct OpenAIRealtimeRateLimit: Decodable, Sendable {
 }
 
 private extension KeyedDecodingContainer {
+    // Rounding a fractional index could identify the wrong audio part.
+    func decodeNonnegativeIntIfPresent(forKey key: Key) -> Int? {
+        let value: Int?
+        do {
+            value = try decodeIfPresent(Int.self, forKey: key)
+        } catch {
+            value = (try? decode(String.self, forKey: key)).flatMap(Int.init)
+        }
+        guard let value, value >= 0 else { return nil }
+        return value
+    }
+
     func decodeFlexibleIntIfPresent(forKey key: Key) -> Int? {
         if let value = try? self.decodeIfPresent(Int.self, forKey: key) {
             return value

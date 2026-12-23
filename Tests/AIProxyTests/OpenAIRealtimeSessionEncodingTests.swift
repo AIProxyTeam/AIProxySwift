@@ -7,7 +7,7 @@ import Foundation
 import Testing
 @testable import AIProxy
 
-/// Encoding contract tests for Realtime client payloads (`session.update`, `response.create`, `conversation.item.create`).
+/// Encoding contract tests for Realtime client payloads.
 struct OpenAIRealtimeSessionEncodingTests {
 
     private let encoder: JSONEncoder = {
@@ -297,6 +297,20 @@ struct OpenAIRealtimeSessionEncodingTests {
         #expect(tc["type"] as? String == "mcp")
         #expect(tc["server_label"] as? String == "acme_mcp")
         #expect(tc["name"] as? String == "lookup_ticket")
+    }
+
+    @Test
+    func defaultCommandsOmitOptionalIDsAndAllowZeroPlayback() throws {
+        let cancel = try encoder.encode(OpenAIRealtimeResponseCancel())
+        let truncate = try encoder.encode(OpenAIRealtimeConversationItemTruncate(itemID: "msg_1", audioEndMS: 0))
+        let cancellation = try #require(Self.jsonObject(cancel) as? [String: String])
+        let truncation = try #require(Self.jsonObject(truncate) as? [String: Any])
+        #expect(cancellation == ["type": "response.cancel"])
+        #expect(truncation["type"] as? String == "conversation.item.truncate")
+        #expect(truncation["item_id"] as? String == "msg_1")
+        #expect(truncation["content_index"] as? Int == 0)
+        #expect(truncation["audio_end_ms"] as? Int == 0)
+        #expect(truncation["event_id"] == nil)
     }
 
     @Test

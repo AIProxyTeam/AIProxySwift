@@ -24,6 +24,70 @@ struct OpenAIRealtimeMessageTests {
         }
         #expect(payload.base64Audio == "AQID")
         #expect(payload.responseID == "resp_1")
+        #expect(payload.eventID == "event_1")
+        #expect(payload.itemID == nil)
+        #expect(payload.outputIndex == nil)
+        #expect(payload.contentIndex == nil)
+    }
+
+    @Test(arguments: ["response.output_audio.delta", "response.audio.delta"])
+    func audioDeltasIdentifyTheAssistantContentPart(type: String) throws {
+        let json = """
+        {"type":"\(type)","response_id":"resp_1","item_id":"msg_1","event_id":"delta_1",
+         "output_index":2,"content_index":0,"delta":"AQI="}
+        """
+        guard case .responseAudioDelta(let delta) = try decode(json) else {
+            Issue.record("Expected audio delta")
+            return
+        }
+        #expect(delta.responseID == "resp_1")
+        #expect(delta.itemID == "msg_1")
+        #expect(delta.outputIndex == 2)
+        #expect(delta.contentIndex == 0)
+        #expect(delta.eventID == "delta_1")
+        #expect(delta.base64Audio == "AQI=")
+    }
+
+    @Test(arguments: [
+        #"{"type":"response.audio.delta","delta":"AQI="}"#,
+        #"{"type":"response.output_audio.delta","delta":"AQI=","response_id":42}"#,
+        #"{"type":"response.output_audio.delta","delta":"AQI=","output_index":null,"item_id":null}"#,
+        #"{"type":"response.output_audio.delta","delta":"AQI=","item_id":42,"event_id":{},"content_index":1e50}"#
+    ])
+    func missingOrMalformedCorrelationFieldsPreserveAudio(json: String) throws {
+        guard case .responseAudioDelta(let delta) = try decode(json) else {
+            Issue.record("Expected audio delta")
+            return
+        }
+        #expect(delta.base64Audio == "AQI=")
+        #expect(delta.responseID == nil)
+        #expect(delta.itemID == nil)
+        #expect(delta.contentIndex == nil)
+        #expect(delta.outputIndex == nil)
+        #expect(delta.eventID == nil)
+    }
+
+    @Test
+    func audioDeltaRequiresAStringPayload() {
+        #expect(throws: DecodingError.self) {
+            try decode(#"{"type":"response.output_audio.delta","delta":42}"#)
+        }
+    }
+
+    @Test
+    func malformedIndexesCannotSelectTheWrongPartOrConfirmProgress() throws {
+        let json = #"{"type":"response.output_audio.delta","delta":"AQI=","output_index":-1,"content_index":0.8}"#
+        guard case .responseAudioDelta(let delta) = try decode(json),
+              case .conversationItemTruncated(let ack) = try decode(
+                #"{"type":"conversation.item.truncated","item_id":"msg","audio_end_ms":-4,"content_index":"0"}"#
+              ) else {
+            Issue.record("Expected recoverable events")
+            return
+        }
+        #expect(delta.outputIndex == nil)
+        #expect(delta.contentIndex == nil)
+        #expect(ack.contentIndex == 0)
+        #expect(ack.audioEndMS == nil)
     }
 
     @Test
