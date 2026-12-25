@@ -56,7 +56,7 @@ final class MartLLMCodablesTests: XCTestCase {
 
     func testStreamingContentChunkIsDecodable() {
         let line = #"""
-        data: {"choices":[{"index":0,"delta":{"content":"1"},"finish_reason":null}],"created":1794323029,"id":"chatcmpl-Eihfx9VwR10rJslDja1RIMOpcuGB2","model":"openai/gpt-5.4-mini","object":"chat.completion.chunk","usage":null}
+        data: {"choices":[{"index":0,"delta":{"content":"1"},"finish_reason":null}],"created":1794323029,"id":"chatcmpl-Eihfx9VwR10rJslDja1RIMOpcuGB2","model":"deepseek/deepseek-v4.1-flash","object":"chat.completion.chunk","usage":null}
         """#
         let res = OpenAIChatCompletionChunk.deserialize(fromLine: line)
         XCTAssertEqual("1", res?.choices.first?.delta.content)
@@ -64,7 +64,7 @@ final class MartLLMCodablesTests: XCTestCase {
 
     func testStreamingUsageChunkIsDecodable() {
         let line = #"""
-        data: {"choices":[],"created":1794323029,"id":"chatcmpl-Eihfx9VwR10rJslDja1RIMOpcuGB2","model":"openai/gpt-5.4-mini","object":"chat.completion.chunk","usage":{"completion_tokens":12,"completion_tokens_details":{"reasoning_tokens":0,"audio_tokens":0,"accepted_prediction_tokens":0,"rejected_prediction_tokens":0},"prompt_tokens":16,"prompt_tokens_details":{"cached_tokens":0,"audio_tokens":0},"total_tokens":28,"cost_usd":0.000006}}
+        data: {"choices":[],"created":1794323029,"id":"chatcmpl-Eihfx9VwR10rJslDja1RIMOpcuGB2","model":"deepseek/deepseek-v4.1-flash","object":"chat.completion.chunk","usage":{"completion_tokens":12,"completion_tokens_details":{"reasoning_tokens":0,"audio_tokens":0,"accepted_prediction_tokens":0,"rejected_prediction_tokens":0},"prompt_tokens":16,"prompt_tokens_details":{"cached_tokens":0,"audio_tokens":0},"total_tokens":28,"cost_usd":0.000006}}
         """#
         let res = OpenAIChatCompletionChunk.deserialize(fromLine: line)
         XCTAssertEqual(16, res?.usage?.promptTokens)

@@ -7345,8 +7345,8 @@ and response types. When you create a service in the AIProxy dashboard, use
 
 ## MartLLM
 
-[MartLLM](https://martllm.com) is one API key for the chat models of many labs (OpenAI, Anthropic,
-Google, DeepSeek, Qwen and more) behind an OpenAI compatible API, so the MartLLM service reuses this
+[MartLLM](https://martllm.com) is one API key for the chat models of many labs (DeepSeek, Google,
+Moonshot, Qwen, Z.ai and more) behind an OpenAI compatible API, so the MartLLM service reuses this
 library's OpenAI request and response types. Model ids look like `vendor/model`; the list is at
 https://api.martllm.com/v1/models (public, no key). When you create a service in the AIProxy
 dashboard, use `https://api.martllm.com` as the proxy base URL.
@@ -7406,7 +7406,7 @@ dashboard, use `https://api.martllm.com` as the proxy base URL.
     // )
 
     let requestBody = OpenAIChatCompletionRequestBody(
-        model: "anthropic/claude-sonnet-4.6",
+        model: "moonshotai/kimi-k2.6",
         messages: [
             .user(content: .text("Write a haiku about Swift."))
         ],
