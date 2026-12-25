@@ -20,6 +20,7 @@ included:
 - DeepSeek
 - Fireworks AI
 - Runcrate
+- TrustedRouter
 - Brave
 
 Your initialization code determines whether requests go straight to the provider or are
@@ -187,6 +188,7 @@ Once you're happy with your changes, open a PR here.
 * [DeepSeek](#deepseek)
 * [Fireworks AI](#fireworks-ai)
 * [Runcrate](#runcrate)
+* [TrustedRouter](#trustedrouter)
 * [Brave](#brave)
 * [gRPC](#grpc)
 * [Advanced Settings](#advanced-settings)
@@ -7462,6 +7464,127 @@ and response types. When you create a service in the AIProxy dashboard, use
         print("Received non-200 status code: \(statusCode) with response body: \(responseBody)")
     } catch {
         print("Could not create Runcrate embedding: \(error)")
+    }
+```
+
+***
+
+## TrustedRouter
+
+[TrustedRouter](https://trustedrouter.com/?utm_source=aiproxyswift) routes to models from Anthropic,
+OpenAI, Google, xAI, DeepSeek, Qwen, Moonshot, Z.ai and more behind an OpenAI compatible API, so the
+TrustedRouter service reuses this library's OpenAI request and response types. When you create a
+service in the AIProxy dashboard, use `https://api.trustedrouter.com` as the proxy base URL.
+
+Pass any model ID from the public list at https://api.trustedrouter.com/v1/models, for example
+`anthropic/claude-sonnet-5.5`, `openai/gpt-6.2-sol`, `google/gemini-3.8-flash` or `z-ai/glm-5.3`. See
+https://trustedrouter.com/docs?utm_source=aiproxyswift for the API reference.
+
+### How to make a chat completion request with TrustedRouter
+
+```swift
+    import AIProxy
+
+    /* Uncomment for BYOK use cases */
+    // let trustedRouterService = AIProxy.trustedRouterDirectService(
+    //     unprotectedAPIKey: "your-trustedrouter-key"
+    // )
+
+    /* Uncomment for all other production use cases */
+    // let trustedRouterService = AIProxy.trustedRouterService(
+    //     partialKey: "partial-key-from-your-developer-dashboard",
+    //     serviceURL: "service-url-from-your-developer-dashboard"
+    // )
+
+    let requestBody = OpenAIChatCompletionRequestBody(
+        model: "deepseek/deepseek-v4-flash",
+        messages: [
+            .system(content: .text("You are a helpful assistant.")),
+            .user(content: .text("Hello!"))
+        ],
+        maxTokens: 300
+    )
+
+    do {
+        let response = try await trustedRouterService.chatCompletionRequest(body: requestBody)
+        print(response.choices.first?.message.content ?? "")
+        if let usage = response.usage {
+            print("Used \(usage.totalTokens ?? 0) total tokens")
+        }
+    } catch AIProxyError.unsuccessfulRequest(let statusCode, let responseBody) {
+        print("Received non-200 status code: \(statusCode) with response body: \(responseBody)")
+    } catch {
+        print("Could not get TrustedRouter chat completion: \(error)")
+    }
+```
+
+### How to make a streaming chat completion with TrustedRouter
+
+```swift
+    import AIProxy
+
+    /* Uncomment for BYOK use cases */
+    // let trustedRouterService = AIProxy.trustedRouterDirectService(
+    //     unprotectedAPIKey: "your-trustedrouter-key"
+    // )
+
+    /* Uncomment for all other production use cases */
+    // let trustedRouterService = AIProxy.trustedRouterService(
+    //     partialKey: "partial-key-from-your-developer-dashboard",
+    //     serviceURL: "service-url-from-your-developer-dashboard"
+    // )
+
+    let requestBody = OpenAIChatCompletionRequestBody(
+        model: "anthropic/claude-sonnet-5.5",
+        messages: [
+            .user(content: .text("Write a haiku about Swift."))
+        ],
+        maxTokens: 300
+    )
+
+    do {
+        let stream = try await trustedRouterService.streamingChatCompletionRequest(body: requestBody)
+        for try await chunk in stream {
+            print(chunk.choices.first?.delta.content ?? "")
+            if let usage = chunk.usage {
+                print("Used \(usage.totalTokens ?? 0) total tokens")
+            }
+        }
+    } catch AIProxyError.unsuccessfulRequest(let statusCode, let responseBody) {
+        print("Received non-200 status code: \(statusCode) with response body: \(responseBody)")
+    } catch {
+        print("Could not make streaming TrustedRouter request: \(error)")
+    }
+```
+
+### How to create embeddings with TrustedRouter
+
+```swift
+    import AIProxy
+
+    /* Uncomment for BYOK use cases */
+    // let trustedRouterService = AIProxy.trustedRouterDirectService(
+    //     unprotectedAPIKey: "your-trustedrouter-key"
+    // )
+
+    /* Uncomment for all other production use cases */
+    // let trustedRouterService = AIProxy.trustedRouterService(
+    //     partialKey: "partial-key-from-your-developer-dashboard",
+    //     serviceURL: "service-url-from-your-developer-dashboard"
+    // )
+
+    let requestBody = OpenAIEmbeddingRequestBody(
+        input: .text("hello world"),
+        model: "qwen/qwen3-embedding-8b"
+    )
+
+    do {
+        let response = try await trustedRouterService.embeddingRequest(body: requestBody)
+        print("Received an embedding with \(response.embeddings.first?.vector.count ?? 0) dimensions")
+    } catch AIProxyError.unsuccessfulRequest(let statusCode, let responseBody) {
+        print("Received non-200 status code: \(statusCode) with response body: \(responseBody)")
+    } catch {
+        print("Could not create TrustedRouter embedding: \(error)")
     }
 ```
 
