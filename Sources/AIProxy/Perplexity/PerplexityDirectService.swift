@@ -38,7 +38,8 @@ import Foundation
             secondsToWait: 60,
             contentType: "application/json",
             additionalHeaders: [
-                "Authorization": "Bearer \(self.unprotectedAPIKey)"
+                "Authorization": "Bearer \(self.unprotectedAPIKey)",
+                "X-Pplx-Integration": "aiproxy-swift"
             ]
         )
         return try await self.makeRequestAndDeserializeResponse(request)
@@ -65,7 +66,8 @@ import Foundation
             secondsToWait: 60,
             contentType: "application/json",
             additionalHeaders: [
-                "Authorization": "Bearer \(self.unprotectedAPIKey)"
+                "Authorization": "Bearer \(self.unprotectedAPIKey)",
+                "X-Pplx-Integration": "aiproxy-swift"
             ]
         )
         return try await self.makeRequestAndDeserializeStreamingChunks(request)
